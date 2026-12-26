@@ -1,0 +1,58 @@
+# Setup
+
+You need an Azure subscription where you are **Owner**, and the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli), [GitHub CLI](https://cli.github.com) and Docker. On Windows, run the scripts in WSL.
+
+> **GitHub plan.** Public repositories get everything here on the Free plan. Private ones need Pro or Team for the branch rules and environments. Without them, the release still runs every gate again before deploying, but nothing stops a red pull request from being merged.
+
+> **Azure free account.** It may allow only one Container Apps environment, and this template needs two. If `provision.sh production` reports that limit, upgrade the subscription to pay-as-you-go. You keep the rest of your credit for its 30 days, but after that your card is charged. Budget alerts warn you; they do not stop spending.
+
+## 1. Create the repository
+
+```bash
+gh repo create my-app --private --template gowthamrajendranatwork/FireStarter --clone
+cd my-app
+scripts/setup-github.sh     # makes the gates binding on main
+```
+
+## 2. Create staging
+
+```bash
+az login
+cp infra/settings.env.example infra/settings.env     # then fill it in
+scripts/provision.sh staging
+```
+
+This creates resources that cost money every month. Check sizes and the budget in `infra/staging.bicepparam` first. Merge any pull request to deploy.
+
+## 3. Create production
+
+When staging works:
+
+```bash
+scripts/provision.sh production
+```
+
+Two settings cannot be changed later: `zoneRedundant`, and the network address ranges in `infra/platform.bicep`.
+
+Before inviting users, try both safety nets once: open a pull request with a failing test and confirm it cannot merge, then follow [practice-rollback.md](practice-rollback.md).
+
+## 4. Make it yours
+
+- Replace the notes feature in `src/Api/Notes`, and keep the owner check.
+- Add a migration after each model change: `dotnet ef migrations add Name -p src/Api -o Data/Migrations`
+- No Python needed? Delete `services/analysis`, `src/Api/Analysis`, and their parts in `infra/apps.bicep`, `docker-compose.yml`, the workflows and the scripts.
+- Fill in `.github/CODEOWNERS` when someone joins you.
+
+## What this template leaves out
+
+Each of these is on the checklist. Decide on them before launch.
+
+| Missing | Why | When to add it |
+| --- | --- | --- |
+| Web application firewall | Azure Front Door Premium has a $330 monthly base fee | Before a public launch, or when you hold sensitive data |
+| Customer sign-up | Tokens come from your own Entra tenant, so only its members can sign in | Before inviting outside users. Entra External ID fits, and only the `Authentication__` settings change |
+| Your own domain | Azure gives a working HTTPS address | Before launch |
+| Fixed outbound address and outbound filtering | Needs NAT Gateway or Azure Firewall | When a partner needs your address, or data rules require it |
+| Private access to the image registry | Needs the Premium registry. Today it is reachable but accepts only approved identities | With health or payment data |
+| Standby database | Roughly doubles the database cost | Set `highAvailability = true` when downtime costs more |
+| Key Vault | The app has no passwords or keys to store: every connection uses an identity | When a third party gives you an API key |
