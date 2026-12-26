@@ -6,3 +6,6 @@
 !src
 **/bin
 **/obj
+**/node_modules
+**/dist
+**/coverage

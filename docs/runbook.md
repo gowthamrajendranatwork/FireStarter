@@ -13,7 +13,9 @@ az login
 RESOURCE_GROUP=rg-myapp-production scripts/rollback.sh              # or VERSION=v1a2b3c4d in front
 ```
 
-A rollback changes code, never the database. That is safe as long as each migration also works with the version before it: add first, remove in a later release.
+A rollback changes code, never the database. That is safe as long as each migration also works with the version before it: add first, remove in a later release. The gate runs the previous version on the new database to check this.
+
+The same goes for screens. During a release, a new page may reach the old API, so release an endpoint before the screen that needs it.
 
 To practise before you need it, follow [practice-rollback.md](practice-rollback.md).
 
@@ -49,6 +51,17 @@ az postgres flexible-server restore -g rg-myapp-production -n psql-restored \
 ```
 
 Practise this in staging before launch, and write down how long it took. The app finds its server by name, so either copy the lost rows back or point `postgres` in the Bicep files at the restored server and release.
+
+## Sign everyone out
+
+If a sign-in cookie or the `data_protection_keys` table may have leaked, delete the rows in that table as the database administrator, then restart the running version. Everyone signs in again.
+
+## Sign-in does not work
+
+| Message on the Microsoft page or in the `ca-api` log | Fix |
+| --- | --- |
+| AADSTS50011, redirect address does not match | Run `scripts/provision.sh` again. For your own domain, add `https://<domain>/auth/callback` to the app registration |
+| AADSTS70021 or AADSTS700213, no matching federated identity | Run `scripts/provision.sh` again, and wait a few minutes |
 
 ## Rotate secrets
 

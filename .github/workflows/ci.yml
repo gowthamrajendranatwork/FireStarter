@@ -35,6 +35,23 @@ jobs:
       - name: Coverage must stay at 80% or more
         run: python3 scripts/check-coverage.py 80 TestResults
 
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults: { run: { working-directory: src/Web } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, package-manager-cache: false }
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Stop on any known vulnerability
+        run: npm audit
+
   python:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -88,7 +105,7 @@ jobs:
           git -C /tmp/rules fetch -q --depth 1 https://github.com/semgrep/semgrep-rules "$SEMGREP_RULES"
           git -C /tmp/rules checkout -q FETCH_HEAD
           configs=()
-          for rules in csharp python/lang/security python/jwt python/cryptography python/requests dockerfile yaml/github-actions; do
+          for rules in csharp python/lang/security python/jwt python/cryptography python/requests javascript/browser typescript/react/security typescript/lang dockerfile yaml/github-actions; do
             configs+=(--config "/tmp/rules/$rules")
           done
           uvx semgrep==1.190.0 scan --error --metrics=off --disable-version-check --quiet "${configs[@]}"
@@ -105,10 +122,10 @@ jobs:
 
   containers:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
+        with: { persist-credentials: false, fetch-depth: 2 } # This version and the one before it.
       - run: cp .env.example .env
       - run: docker compose build
       - name: Known vulnerabilities with a fix available
@@ -120,13 +137,26 @@ jobs:
       - run: docker compose up -d --no-build
       - name: End-to-end tests
         run: TOKEN=$(scripts/dev-token.py ci) BASE_URL=http://localhost:8080 EXPECTED_VERSION=dev python3 tests/e2e/journeys.py
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, package-manager-cache: false }
+      - name: Browser and accessibility tests
+        working-directory: src/Web
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+          npm run test:browser
+      - name: The previous version must work with the new database
+        run: scripts/test-previous-version.sh
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: browser-traces, path: src/Web/test-results, if-no-files-found: ignore, retention-days: 7 }
       - if: failure()
         run: docker compose logs --tail 200
 
   # The one check that the main branch requires. Add new jobs to "needs" and they become binding too.
   gate:
     if: always()
-    needs: [dotnet, python, release-scripts, security, containers]
+    needs: [dotnet, web, python, release-scripts, security, containers]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

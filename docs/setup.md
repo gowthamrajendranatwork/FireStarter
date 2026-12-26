@@ -38,7 +38,8 @@ Before inviting users, try both safety nets once: open a pull request with a fai
 
 ## 4. Make it yours
 
-- Replace the notes feature in `src/Api/Notes`, and keep the owner check.
+- Replace the notes feature in `src/Api/Notes` and `src/Web/src/screens`, and keep the owner check.
+- Replace the name FireStarter in `src/Web`.
 - Add a migration after each model change: `dotnet ef migrations add Name -p src/Api -o Data/Migrations`
 - No Python needed? Delete `services/analysis`, `src/Api/Analysis`, and their parts in `infra/apps.bicep`, `docker-compose.yml`, the workflows and the scripts.
 - Fill in `.github/CODEOWNERS` when someone joins you.
@@ -50,7 +51,7 @@ Each of these is on the checklist. Decide on them before launch.
 | Missing | Why | When to add it |
 | --- | --- | --- |
 | Web application firewall | Azure Front Door Premium has a $330 monthly base fee | Before a public launch, or when you hold sensitive data |
-| Customer sign-up | Tokens come from your own Entra tenant, so only its members can sign in | Before inviting outside users. Entra External ID fits, and only the `Authentication__` settings change |
+| Customer sign-up | People sign in with your own Entra tenant, so only its members can | Before outside users need accounts. Entra External ID fits. Change the `Authentication__` settings, and set `Authentication__Schemes__OpenIdConnect__ClientSecret` from Key Vault, because a managed identity cannot vouch for an app in another tenant |
 | Your own domain | Azure gives a working HTTPS address | Before launch |
 | Fixed outbound address and outbound filtering | Needs NAT Gateway or Azure Firewall | When a partner needs your address, or data rules require it |
 | Private access to the image registry | Needs the Premium registry. Today it is reachable but accepts only approved identities | With health or payment data |

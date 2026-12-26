@@ -1,8 +1,8 @@
 diff --git a/infra/apps.bicep b/infra/apps.bicep
-index 339a3ca..2cee564 100644
+index 2b528fc..d2aca95 100644
 --- a/infra/apps.bicep
 +++ b/infra/apps.bicep
-@@ -125,6 +125,7 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
+@@ -127,6 +127,7 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
            probes: probes
            env: [
              { name: 'APP_VERSION', value: version }
@@ -11,10 +11,10 @@ index 339a3ca..2cee564 100644
              { name: 'AZURE_TOKEN_CREDENTIALS', value: 'ManagedIdentityCredential' }
              { name: 'Database__UseEntraId', value: 'true' }
 diff --git a/src/Api/Program.cs b/src/Api/Program.cs
-index 51adfac..2ebd706 100644
+index 3407721..3cd7a32 100644
 --- a/src/Api/Program.cs
 +++ b/src/Api/Program.cs
-@@ -48,6 +48,21 @@ app.UseExceptionHandler();
+@@ -49,6 +49,21 @@ app.UseExceptionHandler();
  app.UseStatusCodePages();
  app.UseSecurity();
  
@@ -34,5 +34,5 @@ index 51adfac..2ebd706 100644
 +});
 +
  app.MapPlatformEndpoints();
+ app.MapSignIn();
  app.MapNotes();
- 

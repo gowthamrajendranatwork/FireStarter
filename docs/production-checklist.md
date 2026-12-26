@@ -34,11 +34,11 @@ The Azure project template does much of this checklist for you. These parts stil
 | 2. Repository | Branch rules, Dependabot, read-only tokens, secret scan | Two-factor sign-in, code owners |
 | 3. Code and containers | All, except pre-commit hooks | Your features |
 | 4. Database | Migrations, separate roles, private access, no passwords, backups | A practice restore |
-| 5. Tests | Unit, integration, access and end-to-end tests, 80% coverage limit | Tests for your features, load tests |
+| 5. Tests | Unit, integration, access, component, browser, accessibility and end-to-end tests, 80% coverage limit | Tests for your features, load tests |
 | 6. Vulnerability gates | Every gate in the table | Image signing, penetration test |
 | 7. Cloud foundation | Identities, no stored keys, budget alerts | Separate subscriptions, admin account protection |
 | 8. Networking | Private network, database firewall, encryption between services | Web application firewall, outbound filtering |
-| 9. App security | Token checks, deny by default, rate limits, headers | Sign-up for outside customers |
+| 9. App security | Sign-in with a secure cookie, forgery protection, deny by default, rate limits, headers | Sign-up for outside customers |
 | 10. Release | Deploy on merge, gradual release, rollback | One practice rollback |
 | 11. Operations | Logs, error and uptime alerts, runbook | Privacy policy, incident plan |
 | 12. Health data | Nothing | All of it, when it applies |
@@ -130,6 +130,8 @@ These run on every pull request, and a failure blocks the merge. Aim for under 1
 - [ ] Unit tests for business rules
 - [ ] Integration tests against a real PostgreSQL container, not a mock
 - [ ] Migration test: apply all migrations to an empty database, then to the previous release’s schema
+- [ ] Rollback test: run the previous version’s tests against the new schema
+- [ ] Browser tests in light, dark and phone layouts, failing on any console error or accessibility problem
 - [ ] Access tests: user A cannot read or change user B’s data
 - [ ] API contract tests wherever one service calls another
 - [ ] End-to-end tests for the three to five journeys that matter most
@@ -297,6 +299,7 @@ flowchart TD
 - [ ] Roll back automatically when the error rate or latency alarm fires during a release
 - [ ] Add a manual rollback workflow that takes a version and redeploys its existing image without rebuilding
 - [ ] Keep at least the last 10 release images, and protect them from registry cleanup
+- [ ] During a gradual release, load a page’s scripts from the version that made the page, and release an endpoint before the screen that needs it
 - [ ] Keep the database compatible with the previous version, so rolling back code never needs a schema change
 - [ ] Fix a bad migration with a new migration. Use point-in-time recovery only for lost or corrupted data
 - [ ] Rehearse a rollback in staging, and keep it under 5 minutes

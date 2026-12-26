@@ -9,8 +9,7 @@ public static class Security
 {
     public static void AddSecurity(this WebApplicationBuilder builder)
     {
-        // Issuer, audience and keys come from configuration: Authentication:Schemes:Bearer.
-        builder.Services.AddAuthentication().AddJwtBearer(o => o.MapInboundClaims = false);
+        builder.AddSignIn();
 
         // Deny by default. An endpoint is public only when it says AllowAnonymous.
         builder.Services.AddAuthorizationBuilder()
@@ -57,7 +56,10 @@ public static class Security
 
             return next(http);
         });
+        app.UseWebAssets();
+        app.UseRouting(); // After the assets, which are skipped once an endpoint is chosen.
         app.UseAuthentication();
+        app.UseForgeryProtection();
         app.UseRateLimiter();
         app.UseAuthorization();
     }

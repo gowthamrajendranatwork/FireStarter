@@ -18,6 +18,7 @@ param analysisStableRevision string = ''
 param authClientId string
 
 var suffix = '${prefix}-${environmentName}'
+var authority = '${az.environment().authentication.loginEndpoint}${tenant().tenantId}/v2.0'
 
 // Staging sleeps when nobody uses it. Production keeps one copy awake, so the first visitor does not wait.
 // The smallest database allows 35 connections. Old and new versions run side by side during a release,
@@ -135,11 +136,11 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
             }
             { name: 'Analysis__BaseUrl', value: 'https://${analysis.properties.configuration.ingress.fqdn}' }
             { name: 'Analysis__Scope', value: 'api://${authClientId}/.default' }
-            {
-              name: 'Authentication__Schemes__Bearer__Authority'
-              value: '${az.environment().authentication.loginEndpoint}${tenant().tenantId}/v2.0'
-            }
+            { name: 'Authentication__Schemes__Bearer__Authority', value: authority }
             { name: 'Authentication__Schemes__Bearer__ValidAudiences__0', value: authClientId }
+            { name: 'Authentication__Schemes__OpenIdConnect__Authority', value: authority }
+            { name: 'Authentication__Schemes__OpenIdConnect__ClientId', value: authClientId }
+            { name: 'Web__AssetOrigin', value: 'https://${newApiRevision}.${environment.properties.defaultDomain}' }
             { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.properties.ConnectionString }
             { name: 'OTEL_SERVICE_NAME', value: 'api' }
           ]

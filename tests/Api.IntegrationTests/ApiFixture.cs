@@ -6,7 +6,11 @@ using System.Security.Cryptography;
 using Api.Analysis;
 using Api.Data;
 using Api.IntegrationTests;
+using Azure.Core;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -22,11 +26,13 @@ namespace Api.IntegrationTests;
 /// </summary>
 public sealed class ApiFixture : IAsyncLifetime
 {
+    public const string AssetOrigin = "https://version-1.test";
     private const string Issuer = "https://tests.example";
     private const string Audience = "api";
     private static readonly byte[] SigningKey = RandomNumberGenerator.GetBytes(32);
 
     private readonly PostgreSqlContainer postgres = new PostgreSqlBuilder("postgres:18-alpine").Build();
+    private readonly string webRoot = Directory.CreateTempSubdirectory("web").FullName;
     private WebApplicationFactory<Program>? factory;
 
     public string ApiConnectionString { get; private set; } = "";
@@ -35,6 +41,11 @@ public sealed class ApiFixture : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
+        // A tiny stand-in for the built React app. The real one is tested in a browser.
+        Directory.CreateDirectory(Path.Combine(webRoot, "assets"));
+        await File.WriteAllTextAsync(Path.Combine(webRoot, "index.html"), """<script type="module" src="./assets/app.js"></script>""");
+        await File.WriteAllTextAsync(Path.Combine(webRoot, "assets", "app.js"), "export {}");
+
         await postgres.StartAsync();
 
         // Stands in for the function Azure provides, which links a role to a managed identity.
@@ -75,7 +86,10 @@ public sealed class ApiFixture : IAsyncLifetime
         }
 
         await postgres.DisposeAsync();
+        Directory.Delete(webRoot, recursive: true);
     }
+
+    public WebApplicationFactory<Program> StartAnotherCopy() => Start(ApiConnectionString);
 
     public HttpClient Anonymous() => Factory.CreateClient();
 
@@ -95,7 +109,7 @@ public sealed class ApiFixture : IAsyncLifetime
         SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(SigningKey), SecurityAlgorithms.HmacSha256),
     });
 
-    private static WebApplicationFactory<Program> Start(string connectionString) =>
+    private WebApplicationFactory<Program> Start(string connectionString) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(web =>
         {
             web.UseSetting("environment", "Production");
@@ -108,8 +122,16 @@ public sealed class ApiFixture : IAsyncLifetime
             web.UseSetting("Authentication:Schemes:Bearer:ValidAudiences:0", Audience);
             web.UseSetting("Authentication:Schemes:Bearer:SigningKeys:0:Issuer", Issuer);
             web.UseSetting("Authentication:Schemes:Bearer:SigningKeys:0:Value", Convert.ToBase64String(SigningKey));
-            web.ConfigureServices(services =>
-                services.AddHttpClient<AnalysisClient>().ConfigurePrimaryHttpMessageHandler(() => new FakeAnalysis()));
+            web.UseSetting("Authentication:Schemes:OpenIdConnect:Authority", FakeEntra.Authority);
+            web.UseSetting("Authentication:Schemes:OpenIdConnect:ClientId", FakeEntra.ClientId);
+            web.UseSetting("Web:AssetOrigin", AssetOrigin);
+            web.UseWebRoot(webRoot);
+            web.ConfigureTestServices(services =>
+            {
+                services.AddHttpClient<AnalysisClient>().ConfigurePrimaryHttpMessageHandler(() => new FakeAnalysis());
+                services.AddSingleton<TokenCredential>(new FakeIdentity());
+                services.Configure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, o => o.BackchannelHttpHandler = new FakeEntra());
+            });
         });
 
     /// <summary>Stands in for the Python service, using its published contract.</summary>
