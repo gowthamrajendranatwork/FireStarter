@@ -77,13 +77,14 @@ test("a note opens with its analysis, and can be deleted", async () => {
 })
 
 test("a note still opens when the analysis service is down", async () => {
-  renderApp("/notes/1", {
+  const { calls } = renderApp("/notes/1", {
     "GET /auth/session": signedIn,
     "GET /api/notes/1": { body: note },
-    "GET /api/notes/1/analysis": { status: 404 },
+    "GET /api/notes/1/analysis": { status: 500 },
   })
   expect(await screen.findByText("The analysis is not available right now.")).toBeVisible()
   expect(screen.getByText(note.body)).toBeVisible()
+  expect(calls.mock.calls.filter(([url]) => url === "/api/notes/1/analysis")).toHaveLength(1)
 })
 
 test("someone else's note, or a deleted one, is explained", async () => {

@@ -40,7 +40,12 @@ export const sessionQuery = queryOptions({ queryKey: ["session"], queryFn: () =>
 export const notesQuery = queryOptions({ queryKey: ["notes"], queryFn: () => call<Note[]>("/api/notes") })
 export const noteQuery = (id: string) => queryOptions({ queryKey: ["notes", id], queryFn: () => call<Note>(`/api/notes/${id}`) })
 export const analysisQuery = (id: string) =>
-  queryOptions({ queryKey: ["notes", id, "analysis"], queryFn: () => call<Analysis>(`/api/notes/${id}/analysis`), staleTime: Infinity })
+  queryOptions({
+    queryKey: ["notes", id, "analysis"],
+    queryFn: () => call<Analysis>(`/api/notes/${id}/analysis`),
+    staleTime: Infinity,
+    retry: false, // The API already retries the Python service. Retrying here too would multiply the calls.
+  })
 
 export function createQueryClient() {
   // The session ended while the page was open. Asking again moves the user to the sign-in screen.
