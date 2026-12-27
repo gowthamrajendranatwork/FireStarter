@@ -72,6 +72,19 @@ def test_a_good_release_goes_through_a_canary_to_everyone(azure: Azure) -> None:
     assert azure.state["apps"]["ca-api"]["revisions"] == {"ca-api--v1": False, "ca-api--v2": True}
 
 
+def test_an_older_version_approved_late_does_not_replace_a_newer_one(azure: Azure) -> None:
+    # Stands in for the history: "git merge-base --is-ancestor OLD NEW" succeeds when OLD came first.
+    git = azure.bin / "git"
+    git.write_text('#!/usr/bin/env bash\n[[ $1 == merge-base && $3 < $4 ]]\n')
+    git.chmod(0o755)
+    result = azure.release("v0")
+    assert result.returncode != 0
+    assert "v1 is live and newer than v0" in result.stderr
+    assert azure.live() == ["v1", "v1"]
+    assert not any("deployment" in line for line in azure.state["log"])
+    assert azure.release("v2").returncode == 0
+
+
 def test_the_first_release_has_nothing_to_compare_with(azure: Azure) -> None:
     azure.save(apps={})
     result = azure.release("v1")

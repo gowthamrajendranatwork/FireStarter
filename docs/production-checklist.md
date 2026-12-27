@@ -264,7 +264,7 @@ Arrows show who may open a connection. Any path not drawn is denied. The API ser
 
 ## 10. Deployment and release
 
-A check-in deploys itself. Your only manual step is opening the pull request, and a failed gate stops the release before users see it.
+A check-in deploys itself to staging, and to production once you approve it. A failed gate stops the release before users see it.
 
 ```mermaid
 flowchart TD
@@ -280,7 +280,9 @@ flowchart TD
 **Deploy on check-in**
 
 - [ ] Turn on auto-merge, so a pull request merges itself once every required check passes
-- [ ] Deploy each merge to `main` to staging, then on to production, with no manual step
+- [ ] Deploy each merge to `main` to staging, then on to production
+- [ ] Approve production by hand while traffic is low or tests do not cover how the app looks. Remove that step once they do
+- [ ] Refuse to release a version older than the live one, so only a rollback goes back
 - [ ] Build one image per merge, tag it with the commit SHA, and promote that same digest to production
 - [ ] Allow only `main` to deploy to the production environment or read its secrets
 - [ ] Queue deployments, so two releases never overlap
@@ -307,7 +309,7 @@ flowchart TD
 
 On Azure Container Apps, a rollback starts the previous revision again and [shifts traffic back to it](https://learn.microsoft.com/azure/container-apps/blue-green-deployment).
 
-If you later want a person to approve each production release, GitHub’s [required-reviewer gate](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) is not available for private repos on Free, Pro or Team. Deploy from a version tag instead, and limit who can create tags.
+To have a person approve each production release, use GitHub’s [required reviewers](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments). They are free on public repos, but on private ones they need Enterprise. Put the approval in its own environment, so a rollback never waits for it.
 
 ## 11. Operations and launch gate
 
