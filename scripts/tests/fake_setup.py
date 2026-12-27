@@ -34,6 +34,8 @@ if tool == "gh":
     match args[:2]:
         case ["repo", "view"]:
             finish("me/app")
+        case ["secret", "set"]:
+            finish()
         case ["variable", "set"]:
             state["variables"][args[2]] = option("--body")
             finish()
@@ -44,13 +46,20 @@ if tool == "gh":
         finish([e for e in state["environments"] if f'"{e}"' in option("--jq")] or None)
     if path.endswith("/actions/variables"):
         finish([v for v in state["variables"] if f'"{v}"' in option("--jq")] or None)
+    if path.endswith("/deployment-branch-policies"):
+        finish(None if "POST" in args else [])
+    if "PUT" in args:
+        state["environments"] = sorted({*state["environments"], path.rsplit("/", 1)[1]})
+        finish()
+    if path == "repos/me/app":
+        finish("repo:me@1/app@2:environment:test")
     if "/actions/runs" in path:
         finish(str(state["running"]))
     sys.exit(f"fake gh does not know: {args}")
 
 match [a for a in args[: next((i for i, a in enumerate(args) if a.startswith("-")), len(args))]]:
     case ["account", "show"]:
-        finish({"id": "sub-1", "name": "Test"})
+        finish({"id": "sub-1", "name": "Test", "tenantId": "tenant-1"})
     case ["provider", "register"]:
         finish()
     case ["group", "exists"]:
@@ -67,6 +76,14 @@ match [a for a in args[: next((i for i, a in enumerate(args) if a.startswith("-"
         finish()
     case ["resource", "list"]:
         finish([])
+    case ["resource", "show"]:
+        sys.exit("ResourceNotFound")
+    case ["deployment", "group", "create"]:
+        finish({"properties": {"outputs": {"name": {"value": "registry1"}, "deployClientId": {"value": "deploy-1"}}}})
+    case ["containerapp", "env", "show"]:
+        finish({"properties": {"defaultDomain": "example.azurecontainerapps.io"}})
+    case ["identity", "show"]:
+        finish({"principalId": "api-1"})
     case ["postgres", "flexible-server", "list-skus"]:
         # A restricted region answers with no versions at all, as Azure does.
         allowed = option("-l") in state["regions"]
@@ -94,6 +111,25 @@ match [a for a in args[: next((i for i, a in enumerate(args) if a.startswith("-"
         finish()
     case ["ad", "app", "list"]:
         finish([{"displayName": a, "appId": a} for a in state["apps"]])
+    case ["ad", "app", "create"]:
+        state["apps"].append(option("--display-name"))
+        finish({"appId": option("--display-name")})
+    case ["ad", "app", "show"]:
+        finish({"web": {"redirectUris": state["callbacks"]}})
+    case ["ad", "app", "update"]:
+        if "--set" in args:
+            # The real command only accepts --set for values that this same call also sets.
+            sys.exit(f"Couldn't find '{option('--set').split('.')[0]}' in ''.")
+        if "--web-redirect-uris" in args:
+            state["callbacks"] = args[args.index("--web-redirect-uris") + 1 :]
+        finish()
+    case ["ad", "sp", "show"]:
+        finish({})
+    case ["ad", "app", "federated-credential", "list"]:
+        finish([{"id": c["name"], **c} for c in state["credentials"]])
+    case ["ad", "app", "federated-credential", "create"]:
+        state["credentials"].append(json.load(sys.stdin))
+        finish()
     case ["ad", "app", "delete"]:
         state["apps"].remove(option("--id"))
         finish()
