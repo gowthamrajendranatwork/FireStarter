@@ -35,7 +35,7 @@ class Cloud:
             apps=["demo-staging", "demo-production", "demo-staging-2"],
             environments=["staging", "production"],
             variables={"DEPLOY_STAGING": "true", "DEPLOY_PRODUCTION": "true"},
-            regions=["eastus2", "westus3"], running=0, log=[],
+            regions=["eastus2", "westus3"], running=0, log=[], callbacks=[], credentials=[],
         )
 
     @property
@@ -119,3 +119,18 @@ def test_provisioning_explains_a_changed_region(cloud: Cloud) -> None:
     result = cloud.run("provision.sh", "staging", "y")
     assert result.returncode != 0
     assert "teardown.sh staging" in result.stderr
+
+
+def test_provisioning_reaches_the_end_and_can_run_again(cloud: Cloud) -> None:
+    own = "https://play.example.com/auth/callback"
+    cloud.save(groups={}, apps=[], environments=[], variables={}, callbacks=[own])
+    for _ in range(2):
+        result = cloud.run("provision.sh", "staging", "y")
+        assert result.returncode == 0, result.stdout + result.stderr
+    state = cloud.state
+    assert set(state["groups"]) == {"rg-demo-shared", "rg-demo-staging"}
+    assert state["apps"] == ["demo-staging"]
+    assert state["callbacks"] == [own, "https://ca-api.example.azurecontainerapps.io/auth/callback"]
+    assert [c["subject"] for c in state["credentials"]] == ["api-1"]
+    assert state["environments"] == ["staging"]
+    assert state["variables"]["DEPLOY_STAGING"] == "true"

@@ -67,7 +67,7 @@ auth_client=$(az ad app list --display-name "$name" --query "[?displayName=='$na
 if [[ -z $auth_client ]]; then
   auth_client=$(az ad app create --display-name "$name" --sign-in-audience AzureADMyOrg --query appId -o tsv)
 fi
-az ad app update --id "$auth_client" --identifier-uris "api://$auth_client" --set api.requestedAccessTokenVersion=2
+az ad app update --id "$auth_client" --identifier-uris "api://$auth_client" --requested-access-token-version 2
 az ad sp show --id "$auth_client" -o none 2>/dev/null || az ad sp create --id "$auth_client" -o none
 
 # Where Entra may send people after they sign in. Addresses you added yourself, such as your own domain, stay.
