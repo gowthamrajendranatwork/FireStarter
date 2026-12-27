@@ -22,6 +22,8 @@ cp infra/settings.env.example infra/settings.env     # then fill it in
 scripts/provision.sh staging
 ```
 
+If your subscription may not create databases in the region you chose, the script says so before it creates anything, and lists regions that work. New subscriptions often have this limit.
+
 This creates resources that cost money every month. Check sizes and the budget in `infra/staging.bicepparam` first. Merge any pull request to deploy.
 
 ## 3. Create production
@@ -43,6 +45,19 @@ Before inviting users, try both safety nets once: open a pull request with a fai
 - Add a migration after each model change: `dotnet ef migrations add Name -p src/Api -o Data/Migrations`
 - No Python needed? Delete `services/analysis`, `src/Api/Analysis`, and their parts in `infra/apps.bicep`, `docker-compose.yml`, the workflows and the scripts.
 - Fill in `.github/CODEOWNERS` when someone joins you.
+
+## Delete it all
+
+When you are done with an environment:
+
+```bash
+scripts/teardown.sh production
+scripts/teardown.sh staging
+```
+
+This deletes the Azure resources, the database with its data, the sign-in registration and the GitHub environment. It cannot be undone, so the script asks you to type the name. The last environment takes the shared image registry with it. Your code stays.
+
+Use it also to move to another region, or to clean up after a setup that failed halfway.
 
 ## What this template leaves out
 

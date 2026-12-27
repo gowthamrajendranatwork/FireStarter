@@ -5,22 +5,19 @@
 # Run it from your own computer, signed in with `az login` (Owner on the subscription) and `gh auth login`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. scripts/settings.sh
 
-environment=${1:-}
-[[ $environment == staging || $environment == production ]] || { echo "Usage: $0 staging|production" >&2; exit 1; }
-[[ -f infra/settings.env ]] || { echo "Copy infra/settings.env.example to infra/settings.env first." >&2; exit 1; }
-set -a
-# shellcheck source=/dev/null
-. infra/settings.env
-set +a
-[[ $PREFIX =~ ^[a-z][a-z0-9]{2,9}$ ]] || { echo "PREFIX must be 3 to 10 lowercase letters or digits, starting with a letter." >&2; exit 1; }
+# Checks first, so that a bad region does not leave half an environment behind.
+for existing in "$shared" "$group"; do
+  [[ $(az group exists -n "$existing") == true ]] || continue
+  current=$(az group show -n "$existing" --query location -o tsv)
+  [[ $current == "$LOCATION" ]] || {
+    echo "$existing is already in $current, and Azure cannot move it to $LOCATION." >&2
+    echo "Set LOCATION=$current, or delete the environment first: scripts/teardown.sh $environment" >&2
+    exit 1
+  }
+done
 
-[[ -z ${SUBSCRIPTION:-} ]] || az account set --subscription "$SUBSCRIPTION"
-subscription=$(az account show --query id -o tsv)
-
-shared=rg-$PREFIX-shared
-group=rg-$PREFIX-$environment
-repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 echo "This will create or update $group and $shared in subscription:"
 az account show --query '{name:name, id:id}' -o table
 read -r -p "These resources cost money every month. Continue? [y/N] " answer
@@ -29,6 +26,22 @@ read -r -p "These resources cost money every month. Continue? [y/N] " answer
 for provider in App ContainerRegistry DBforPostgreSQL Insights ManagedIdentity Network OperationalInsights; do
   az provider register --namespace "Microsoft.$provider" --wait -o none
 done
+
+# New subscriptions may not create databases in busy regions. Azure's own error for this is hard to understand.
+database_allowed() { # location : has version 18, and no restriction
+  [[ $(az postgres flexible-server list-skus -l "$1" --only-show-errors -o tsv --query "[0].[
+    length(supportedServerVersions[?name=='18']),
+    length((supportedFeatures || \`[]\`)[?name=='OfferRestricted' && status=='Enabled'])] | to_string(@)" 2>/dev/null) == '[1,0]' ]]
+}
+if ! database_allowed "$LOCATION"; then
+  echo "Your subscription cannot create a PostgreSQL 18 database in $LOCATION. Looking for regions that work." >&2
+  for region in centralus westus3 eastus southcentralus westus2 canadacentral; do
+    ! database_allowed "$region" || echo "  LOCATION=$region" >&2
+  done
+  echo "Put one of these in infra/settings.env, or ask Azure support for access to $LOCATION. Nothing was created." >&2
+  exit 1
+fi
+
 az group create -n "$shared" -l "$LOCATION" -o none
 az group create -n "$group" -l "$LOCATION" -o none
 
@@ -50,7 +63,6 @@ echo "Network, database and monitoring. The first run takes 10 to 20 minutes."
 deploy_client=$(az deployment group create -g "$group" -n platform -p "infra/$environment.bicepparam" --query properties.outputs.deployClientId.value -o tsv)
 
 echo "Sign-in registration"
-name=$PREFIX-$environment
 auth_client=$(az ad app list --display-name "$name" --query "[?displayName=='$name'].appId | [0]" -o tsv)
 if [[ -z $auth_client ]]; then
   auth_client=$(az ad app create --display-name "$name" --sign-in-audience AzureADMyOrg --query appId -o tsv)

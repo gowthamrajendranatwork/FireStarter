@@ -8,7 +8,7 @@ A starting point for new projects. Merge a pull request and it goes live by itse
 | `src/Api` | Public API in .NET 10. Signs people in and owns the database |
 | `services/analysis` | Private Python service. Only the API can call it |
 | `infra` | Azure setup in Bicep: private network, PostgreSQL 18, Container Apps, alerts, budget |
-| `scripts` | Release, rollback and one-time setup |
+| `scripts` | Release, rollback, one-time setup and teardown |
 | `.github/workflows` | Quality gates, release, rollback, nightly scan |
 
 The notes feature is only an example. It shows sign-in, per-user data, screens, a database table and a call to Python.
