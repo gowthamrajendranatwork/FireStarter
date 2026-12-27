@@ -146,3 +146,13 @@ def test_rollback_during_a_trial_stops_the_trial_and_the_release(azure: Azure) -
         assert "Stopping the trial" in rollback.stdout
         assert release.result().returncode != 0
     assert azure.live() == ["v1", "v1"]
+
+
+def test_a_release_keeps_your_own_address(azure: Azure) -> None:
+    mine = {"name": "play.example.com", "certificateId": "/cert/1", "bindingType": "SniEnabled"}
+    apps = azure.state["apps"]
+    apps["ca-api"]["domains"] = [mine, {"name": "unfinished.example.com", "certificateId": None, "bindingType": "Disabled"}]
+    azure.save(apps=apps)
+    result = azure.release("v2")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert azure.state["apps"]["ca-api"]["domains"] == [mine]
