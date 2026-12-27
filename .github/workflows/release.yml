@@ -120,7 +120,7 @@ jobs:
       - name: Attack surface scan of the running app
         env:
           URL: ${{ steps.release.outputs.url }}
-        run: docker run --rm "$ZAP" zap-baseline.py -t "$URL/version" -I
+        run: docker run --rm "$ZAP" zap-baseline.py -t "$URL" -I
 
   production:
     needs: [build, staging]

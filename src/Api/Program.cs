@@ -35,6 +35,7 @@ if (migrateOnly)
 }
 
 builder.AddSecurity();
+builder.AddWeb();
 builder.AddAnalysisClient();
 builder.Services.AddProblemDetails();
 builder.Services.AddValidation();
@@ -49,7 +50,9 @@ app.UseStatusCodePages();
 app.UseSecurity();
 
 app.MapPlatformEndpoints();
+app.MapSignIn();
 app.MapNotes();
+app.MapWeb();
 
 app.Run();
 
