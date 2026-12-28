@@ -20,10 +20,11 @@ class Cloud:
     def __init__(self, folder: Path) -> None:
         self.file, self.bin, self.settings = folder / "state.json", folder / "bin", folder / "settings.env"
         self.bin.mkdir()
-        for tool in ("az", "gh"):
+        for tool in ("az", "gh", "curl"):
             (self.bin / tool).write_text(f"#!{sys.executable}\n" + (Path(__file__).parent / "fake_setup.py").read_text())
             (self.bin / tool).chmod(0o755)
         self.locate("eastus2")
+        self.save(dns={}, hosts={}, released=True)
         self.save(
             groups={
                 "rg-demo-shared": {"location": "eastus2"},
@@ -50,9 +51,9 @@ class Cloud:
     def locate(self, region: str) -> None:
         self.settings.write_text(f"PREFIX=demo\nLOCATION={region}\nALERT_EMAIL=me@example.com\n")
 
-    def run(self, script: str, name: str, answer: str) -> subprocess.CompletedProcess[str]:
+    def run(self, script: str, name: str, answer: str = "", *more: str) -> subprocess.CompletedProcess[str]:
         env = {"PATH": f"{self.bin}:{os.environ['PATH']}", "FAKE_STATE": str(self.file), "SETTINGS": str(self.settings)}
-        return subprocess.run([SCRIPTS / script, name], env=env, input=answer + "\n", capture_output=True, text=True, timeout=60, check=False)
+        return subprocess.run([SCRIPTS / script, name, *more], env=env, input=answer + "\n", capture_output=True, text=True, timeout=60, check=False)
 
 
 @pytest.fixture
@@ -135,6 +136,46 @@ def test_provisioning_reaches_the_end_and_can_run_again(cloud: Cloud) -> None:
     assert [c["subject"] for c in state["credentials"]] == ["api-1"]
     assert state["environments"] == ["staging"]
     assert state["variables"]["DEPLOY_STAGING"] == "true"
+
+
+OWN = "play.example.com"
+RECORDS = {
+    f"name={OWN}&type=CNAME": {"Answer": [{"data": "ca-api.example.azurecontainerapps.io."}]},
+    f"name=asuid.{OWN}&type=TXT": {"Answer": [{"data": "C0DE"}]},
+}
+
+
+@pytest.mark.parametrize("missing", list(RECORDS))
+def test_an_own_address_starts_with_the_dns_records(cloud: Cloud, missing: str) -> None:
+    cloud.save(dns={k: v for k, v in RECORDS.items() if k != missing})
+    result = cloud.run("domain.sh", "production", "", OWN)
+    assert result.returncode != 0
+    assert "CNAME Record  play  ca-api.example.azurecontainerapps.io\n" in result.stdout
+    assert "TXT Record    asuid.play  C0DE\n" in result.stdout
+    assert cloud.state["hosts"] == {}
+
+
+def test_an_own_address_gets_a_certificate_and_sign_in(cloud: Cloud) -> None:
+    cloud.save(dns=RECORDS, callbacks=["https://old/auth/callback"])
+    for _ in range(2):
+        result = cloud.run("domain.sh", "production", "", OWN)
+        assert result.returncode == 0, result.stdout + result.stderr
+    state = cloud.state
+    assert state["hosts"] == {OWN: "SniEnabled"}
+    assert state["callbacks"] == ["https://old/auth/callback", f"https://{OWN}/auth/callback"]
+    assert sum("hostname bind" in line for line in state["log"]) == 1
+
+
+@pytest.mark.parametrize("problem", [{"released": False}, {"running": 1}])
+def test_an_own_address_waits_for_releases(cloud: Cloud, problem: dict[str, Any]) -> None:
+    cloud.save(dns=RECORDS, **problem)
+    assert cloud.run("domain.sh", "production", "", OWN).returncode != 0
+    assert cloud.state["hosts"] == {}
+
+
+@pytest.mark.parametrize("host", ["", "example.com", "https://play.example.com", "Play.example.com"])
+def test_an_own_address_must_be_a_name_under_a_domain(cloud: Cloud, host: str) -> None:
+    assert "Usage" in cloud.run("domain.sh", "production", "", host).stderr
 
 
 def test_production_waits_for_the_person_who_set_it_up(cloud: Cloud) -> None:

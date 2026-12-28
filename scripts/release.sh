@@ -60,13 +60,18 @@ done
 # Nothing has changed for users yet, so a failure here needs no undo.
 [[ $status == Succeeded ]] || { fail "The database update ended as $status. See the job-migrate logs in Azure."; exit 1; }
 
+# Keep your own addresses. See scripts/domain.sh.
+domains='[]'
+# shellcheck disable=SC2016 # The backquotes belong to the Azure query.
+[[ -z $old_api ]] || domains=$(app "$API" 'to_string((properties.configuration.ingress.customDomains || `[]`)[?certificateId].{name:name, certificateId:certificateId, bindingType:bindingType})')
+
 trap undo ERR INT TERM # Also when someone cancels the run.
 
 say "Starting $VERSION with no user traffic"
 az deployment group create -g "$RESOURCE_GROUP" -n "apps-$VERSION" -f infra/apps.bicep -o none -p \
   prefix="$PREFIX" environmentName="$ENVIRONMENT" registryServer="$REGISTRY_SERVER" version="$VERSION" \
   apiImage="$API_IMAGE" analysisImage="$ANALYSIS_IMAGE" authClientId="$AUTH_CLIENT_ID" \
-  apiStableRevision="$old_api" analysisStableRevision="$old_analysis"
+  apiStableRevision="$old_api" analysisStableRevision="$old_analysis" customDomains="$domains"
 wait_healthy "$ANALYSIS" "$new_analysis"
 wait_healthy "$API" "$new_api"
 candidate=$(revision_url "$API" "$new_api")

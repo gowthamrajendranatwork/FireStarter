@@ -45,7 +45,7 @@ def revision(app: str, name: str) -> dict[str, Any]:
 def show(app: str) -> dict[str, Any]:
     a = state["apps"][app]
     traffic = [{"revisionName": r, "weight": w} for r, w in a["traffic"].items()]
-    ingress = {"traffic": traffic, "fqdn": f"{app}.test"}
+    ingress = {"traffic": traffic, "fqdn": f"{app}.test", "customDomains": a.get("domains")}
     return {"name": app, "id": f"/id/{app}", "tags": a["tags"], "properties": {"configuration": {"ingress": ingress}}}
 
 
@@ -88,6 +88,7 @@ match [a for a in args[: next((i for i, a in enumerate(args) if a.startswith("-"
                 new = f"{app}--{p['version']}"
                 a = state["apps"].setdefault(app, {"traffic": {}, "revisions": {}, "tags": {}})
                 a["revisions"][new] = True
+                a["domains"] = json.loads(p["customDomains"]) if app == "ca-api" else None  # Replaced, as Azure does.
                 a["traffic"] = {new: 100} if stable in ("", new) else {stable: 100, new: 0}
         finish()
     case ["monitor", "metrics", "list"]:

@@ -28,6 +28,10 @@ def finish(result: object = None) -> None:
     sys.exit()
 
 
+if tool == "curl":
+    print(json.dumps(state["dns"].get(args[-1].split("?")[1], {})))
+    finish()
+
 group = groups.get(option("-g") or option("-n"), {})
 if tool == "gh":
     path = next((a for a in args if a.startswith("repos/")), "")
@@ -88,6 +92,18 @@ match [a for a in args[: next((i for i, a in enumerate(args) if a.startswith("-"
         finish({"properties": {"outputs": {"name": {"value": "registry1"}, "deployClientId": {"value": "deploy-1"}}}})
     case ["containerapp", "env", "show"]:
         finish({"properties": {"defaultDomain": "example.azurecontainerapps.io"}})
+    case ["containerapp", "show-custom-domain-verification-id"]:
+        finish("C0DE")
+    case ["containerapp", "list"]:
+        finish([{"name": "ca-api"}] if state["released"] else [])
+    case ["containerapp", "hostname", "list"]:
+        finish([{"name": h, "bindingType": b} for h, b in state["hosts"].items()])
+    case ["containerapp", "hostname", "add"]:
+        state["hosts"][option("--hostname")] = "Disabled"
+        finish()
+    case ["containerapp", "hostname", "bind"]:
+        state["hosts"][option("--hostname")] = "SniEnabled"
+        finish()
     case ["identity", "show"]:
         finish({"principalId": "api-1"})
     case ["postgres", "flexible-server", "list-skus"]:

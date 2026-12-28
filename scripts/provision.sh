@@ -70,12 +70,8 @@ fi
 az ad app update --id "$auth_client" --identifier-uris "api://$auth_client" --requested-access-token-version 2
 az ad sp show --id "$auth_client" -o none 2>/dev/null || az ad sp create --id "$auth_client" -o none
 
-# Where Entra may send people after they sign in. Addresses you added yourself, such as your own domain, stay.
 domain=$(az containerapp env show -g "$group" -n "cae-$name" --query properties.defaultDomain -o tsv)
-callback=https://ca-api.$domain/auth/callback
-mapfile -t callbacks < <(az ad app show --id "$auth_client" --query 'web.redirectUris[]' -o tsv)
-[[ " ${callbacks[*]} " == *" $callback "* ]] || callbacks+=("$callback")
-az ad app update --id "$auth_client" --web-redirect-uris "${callbacks[@]}"
+allow_sign_in_from "$auth_client" "https://ca-api.$domain"
 
 # Lets the API prove to Entra that it is this app, using its managed identity instead of a stored password.
 if [[ -z $(az ad app federated-credential list --id "$auth_client" --query "[?name=='api-identity'].id" -o tsv) ]]; then

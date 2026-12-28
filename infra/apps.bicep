@@ -14,6 +14,9 @@ param version string
 param apiStableRevision string = ''
 param analysisStableRevision string = ''
 
+@description('Your own addresses, added by scripts/domain.sh. The release passes on what is there now, because this deployment removes any that are missing here.')
+param customDomains { name: string, certificateId: string, bindingType: string }[] = []
+
 @description('Client ID of the app registration that tokens are issued for.')
 param authClientId string
 
@@ -111,6 +114,7 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
         external: true
         allowInsecure: false // Redirects HTTP to HTTPS.
         targetPort: 8080
+        customDomains: customDomains
         traffic: traffic(apiStableRevision, newApiRevision)
       }
       registries: [{ server: registryServer, identity: apiIdentity.id }]
@@ -192,7 +196,8 @@ resource uptimeTest 'Microsoft.Insights/webtests@2022-06-15' = {
     Timeout: 30
     RetryEnabled: true
     Locations: [{ Id: 'us-va-ash-azr' }, { Id: 'us-il-ch1-azr' }, { Id: 'us-ca-sjc-azr' }]
-    Request: { RequestUrl: 'https://${api.properties.configuration.ingress.fqdn}/health/ready', HttpVerb: 'GET' }
+    // Your own address if there is one, so a problem with its DNS or certificate also raises the alert.
+    Request: { RequestUrl: 'https://${customDomains[?0].?name ?? api.properties.configuration.ingress.fqdn}/health/ready', HttpVerb: 'GET' }
     ValidationRules: { ExpectedHttpStatusCode: 200, SSLCheck: true, SSLCertRemainingLifetimeCheck: 7 }
   }
 }
