@@ -53,8 +53,14 @@ if tool == "gh":
     if path.endswith("/deployment-branch-policies"):
         finish(None if "POST" in args else [])
     if "PUT" in args:
-        state["environments"] = sorted({*state["environments"], path.rsplit("/", 1)[1]})
+        name, body = path.rsplit("/", 1)[1], json.load(sys.stdin)
+        if "reviewers" in body and not state["approvals"]:
+            sys.exit("HTTP 422")
+        state["environments"] = sorted({*state["environments"], name})
+        state["reviewers"] |= {name: [r["id"] for r in body.get("reviewers", [])]}
         finish()
+    if args[1] == "user":
+        finish("42")
     if path == "repos/me/app":
         finish("repo:me@1/app@2:environment:test")
     if "/actions/runs" in path:

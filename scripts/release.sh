@@ -18,6 +18,13 @@ old_api=$(stable_revision "$API")
 old_analysis=$(stable_revision "$ANALYSIS")
 say "Releasing $VERSION to $ENVIRONMENT (now live: ${old_api:-nothing})"
 
+# A run that was approved late, or run again, must not replace newer code. Going back is what rollback is for.
+if [[ -n $old_api && $old_api != "$new_api" ]] &&
+  git merge-base --is-ancestor "${VERSION#v}" "${old_api##*--v}" 2>/dev/null; then
+  fail "${old_api##*--} is live and newer than $VERSION. To go back, use the rollback workflow."
+  exit 1
+fi
+
 undo() {
   ((BASH_SUBSHELL == 0)) || exit 1 # Only the main script undoes a release.
   trap - ERR INT TERM

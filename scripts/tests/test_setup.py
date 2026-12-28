@@ -37,6 +37,7 @@ class Cloud:
             environments=["staging", "production"],
             variables={"DEPLOY_STAGING": "true", "DEPLOY_PRODUCTION": "true"},
             regions=["eastus2", "westus3"], running=0, log=[], callbacks=[], credentials=[],
+            approvals=True, reviewers={},
         )
 
     @property
@@ -175,3 +176,24 @@ def test_an_own_address_waits_for_releases(cloud: Cloud, problem: dict[str, Any]
 @pytest.mark.parametrize("host", ["", "example.com", "https://play.example.com", "Play.example.com"])
 def test_an_own_address_must_be_a_name_under_a_domain(cloud: Cloud, host: str) -> None:
     assert "Usage" in cloud.run("domain.sh", "production", "", host).stderr
+
+
+def test_production_waits_for_the_person_who_set_it_up(cloud: Cloud) -> None:
+    cloud.save(groups={}, apps=[], environments=[], variables={})
+    assert cloud.run("provision.sh", "production", "y").returncode == 0
+    assert cloud.state["reviewers"] == {"production": [], "production-approval": [42]}
+
+    cloud.save(reviewers={"production-approval": []})  # They turned it off, so a second run leaves it off.
+    assert cloud.run("provision.sh", "production", "y").returncode == 0
+    assert cloud.state["reviewers"]["production-approval"] == []
+
+    assert cloud.run("teardown.sh", "production", "demo-production").returncode == 0
+    assert cloud.state["environments"] == []
+
+
+def test_production_works_where_github_has_no_approvals(cloud: Cloud) -> None:
+    cloud.save(approvals=False)
+    result = cloud.run("provision.sh", "production", "y")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "by themselves" in result.stdout
+    assert cloud.state["variables"]["DEPLOY_PRODUCTION"] == "true"
