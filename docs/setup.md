@@ -34,6 +34,10 @@ When staging works:
 scripts/provision.sh production
 ```
 
+From then on, each release waits after staging. Look at staging, then open the run and choose **Review deployments > production-approval > Approve and deploy**. GitHub also notifies you. If a newer release reaches this point first, approve that one: an older version cannot replace a newer one.
+
+This is a starting point, not a rule. Approve by hand while the app has little traffic, because the 10-minute watch learns little without real requests, and while your browser tests do not cover how it looks. Once they do, remove yourself under **Settings > Environments > production-approval > Required reviewers**, and every merge goes to production by itself. The approval needs a public repository or GitHub Enterprise.
+
 Two settings cannot be changed later: `zoneRedundant`, and the network address ranges in `infra/platform.bicep`.
 
 Before inviting users, try both safety nets once: open a pull request with a failing test and confirm it cannot merge, then follow [practice-rollback.md](practice-rollback.md).

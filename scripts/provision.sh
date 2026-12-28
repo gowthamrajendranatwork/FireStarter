@@ -108,6 +108,14 @@ set_variable RESOURCE_GROUP "$group"
 set_variable PREFIX "$PREFIX"
 set_variable REGISTRY "$REGISTRY"
 set_variable AUTH_CLIENT_ID "$auth_client"
+
+# Asks you before each production release. Only made once, so your own changes to it stay.
+if [[ $environment == production && -z $(gh api "repos/$repo/environments" --jq '.environments[] | select(.name == "production-approval") | .name') ]]; then
+  gh api -X PUT "repos/$repo/environments/production-approval" --input - >/dev/null <<JSON ||
+{"reviewers": [{"type": "User", "id": $(gh api user --jq .id)}], "prevent_self_review": false}
+JSON
+    echo "GitHub did not accept the approval step. It needs a public repository or GitHub Enterprise. Releases will go to production by themselves."
+fi
 gh variable set "DEPLOY_${environment^^}" --body true
 
 echo "Done. The next merge to main deploys to $environment."

@@ -1,4 +1,5 @@
-# Every merge to main goes to staging, then to production. No buttons to press.
+# Every merge to main goes to staging. Production follows once someone approves it, or by itself if the
+# production-approval environment has no required reviewers. See docs/setup.md.
 name: release
 
 on:
@@ -7,11 +8,6 @@ on:
 
 permissions:
   contents: read
-
-# One release at a time, and never stop one halfway.
-concurrency:
-  group: release
-  cancel-in-progress: false
 
 env:
   TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
@@ -79,13 +75,18 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # One release at a time in each environment, and never stop one halfway. A release that waits for approval
+    # must not hold up the next merge, so this is set per environment and not for the whole workflow.
+    concurrency: { group: release-staging, cancel-in-progress: false }
     environment: { name: staging, url: "${{ steps.release.outputs.url }}" }
+    outputs:
+      url: ${{ steps.release.outputs.url }}
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
+        with: { persist-credentials: false, fetch-depth: 0 } # The release compares versions.
       - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -122,18 +123,32 @@ jobs:
           URL: ${{ steps.release.outputs.url }}
         run: docker run --rm "$ZAP" zap-baseline.py -t "$URL" -I
 
-  production:
+  # Its own environment, so that a rollback, which uses "production", never waits for approval.
+  approve:
+    name: approve ${{ needs.build.outputs.version }}
     needs: [build, staging]
     if: vars.DEPLOY_PRODUCTION == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency: { group: production-approval, cancel-in-progress: true } # A newer release replaces one that still waits.
+    environment: { name: production-approval, url: "${{ needs.staging.outputs.url }}" }
+    permissions: {}
+    steps:
+      - run: echo "Approved for production"
+
+  production:
+    needs: [build, staging, approve]
+    if: vars.DEPLOY_PRODUCTION == 'true'
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
+    concurrency: { group: release-production, cancel-in-progress: false }
     environment: { name: production, url: "${{ steps.release.outputs.url }}" }
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
+        with: { persist-credentials: false, fetch-depth: 0 } # The release compares versions.
       - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}

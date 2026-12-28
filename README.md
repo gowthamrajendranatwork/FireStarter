@@ -45,7 +45,8 @@ uv run --no-project --with pytest --with jmespath pytest scripts/tests   # relea
 
 1. **Pull request.** Tests, code scan, secret scan, dependency and image scan, and an end-to-end run in containers with a real browser, accessibility checks and the previous version. One check named `gate` sums them up, and `main` accepts nothing without it.
 2. **Staging.** The merge builds the images once and deploys them, then runs end-to-end tests and a scan of the running app.
-3. **Production.** The same images start with no users, then get 10% for 10 minutes, then everyone. Errors at any point return everyone to the old version.
+3. **Approval.** The release waits until you have looked at staging and approved it. Rollbacks never wait. You can [turn this off](docs/setup.md#3-create-production).
+4. **Production.** The same images start with no users, then get 10% for 10 minutes, then everyone. Errors at any point return everyone to the old version.
 
 To go back later: **Actions > rollback > Run workflow**. See [the runbook](docs/runbook.md), or [practise it](docs/practice-rollback.md).
 

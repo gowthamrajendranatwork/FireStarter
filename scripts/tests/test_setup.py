@@ -36,6 +36,7 @@ class Cloud:
             environments=["staging", "production"],
             variables={"DEPLOY_STAGING": "true", "DEPLOY_PRODUCTION": "true"},
             regions=["eastus2", "westus3"], running=0, log=[], callbacks=[], credentials=[],
+            approvals=True, reviewers={},
         )
 
     @property
@@ -134,3 +135,24 @@ def test_provisioning_reaches_the_end_and_can_run_again(cloud: Cloud) -> None:
     assert [c["subject"] for c in state["credentials"]] == ["api-1"]
     assert state["environments"] == ["staging"]
     assert state["variables"]["DEPLOY_STAGING"] == "true"
+
+
+def test_production_waits_for_the_person_who_set_it_up(cloud: Cloud) -> None:
+    cloud.save(groups={}, apps=[], environments=[], variables={})
+    assert cloud.run("provision.sh", "production", "y").returncode == 0
+    assert cloud.state["reviewers"] == {"production": [], "production-approval": [42]}
+
+    cloud.save(reviewers={"production-approval": []})  # They turned it off, so a second run leaves it off.
+    assert cloud.run("provision.sh", "production", "y").returncode == 0
+    assert cloud.state["reviewers"]["production-approval"] == []
+
+    assert cloud.run("teardown.sh", "production", "demo-production").returncode == 0
+    assert cloud.state["environments"] == []
+
+
+def test_production_works_where_github_has_no_approvals(cloud: Cloud) -> None:
+    cloud.save(approvals=False)
+    result = cloud.run("provision.sh", "production", "y")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "by themselves" in result.stdout
+    assert cloud.state["variables"]["DEPLOY_PRODUCTION"] == "true"

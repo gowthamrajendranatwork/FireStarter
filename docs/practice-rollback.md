@@ -2,6 +2,8 @@
 
 Do this on a new project before anyone depends on it. You need production running, with at least two releases. Merge any small change to get a second one.
 
+Each release waits for your approval after staging: open the run and choose **Review deployments**. A rollback does not wait.
+
 Keep this running in a terminal the whole time. It prints the version that answers, once a second:
 
 ```bash

@@ -66,8 +66,10 @@ for app in $(az ad app list --display-name "$name" --query "[?displayName=='$nam
 done
 
 echo "Deleting the GitHub environment, with its settings"
-[[ -z $(gh api "repos/$repo/environments" --jq ".environments[] | select(.name == \"$environment\") | .name") ]] ||
-  gh api -X DELETE "repos/$repo/environments/$environment"
+for each in "$environment" "$environment-approval"; do
+  [[ -z $(gh api "repos/$repo/environments" --jq ".environments[] | select(.name == \"$each\") | .name") ]] ||
+    gh api -X DELETE "repos/$repo/environments/$each"
+done
 
 if ! exists "rg-$PREFIX-$other" && exists "$shared"; then
   echo "Deleting $shared"
